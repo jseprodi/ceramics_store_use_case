@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+## Ceramics Storefront (Kontent.ai + Next.js)
 
-## Getting Started
+This app is a ceramics storefront powered by [Kontent.ai Delivery SDK](https://github.com/kontent-ai/delivery-sdk-js), [Management SDK](https://github.com/kontent-ai/management-sdk-js), and [Model Generator](https://github.com/kontent-ai/model-generator-js), built with the Next.js App Router and Tailwind CSS.
 
-First, run the development server:
+### 1. Environment setup
+
+1. Copy `.env.example` to `.env.local` and fill in values from your Kontent.ai project:
+
+   - `KONTENT_ENVIRONMENT_ID`
+   - `KONTENT_DELIVERY_API_KEY` (optional, public delivery key)
+   - `KONTENT_PREVIEW_API_KEY` (optional, for preview mode)
+   - `KONTENT_SECURE_API_KEY` (optional, for secured Delivery API)
+   - `KONTENT_MANAGEMENT_API_KEY` (for model generation and scripts)
+
+2. Ensure your Kontent.ai environment contains at least:
+
+   - `product` content type (with fields like `title`, `slug`, `description`, `price`, `main_image`, `gallery`, `category`, `stock`, `featured`)
+   - `category` taxonomy
+   - Optional: `page` content type for marketing pages at `/{slug}` (e.g. `title`, `slug`, rich text `body` — align element codenames in `queries.ts` if yours differ)
+
+Without `KONTENT_ENVIRONMENT_ID`, the app still builds and runs; the home page shows a reminder to configure `.env.local`.
+
+### 2. Install dependencies
+
+From the project root:
+
+```bash
+npm install
+```
+
+### 3. Generate Kontent.ai models (optional but recommended)
+
+The model generator uses the Management API to generate strongly typed models for the Delivery SDK:
+
+```bash
+npm run kontent:generate
+```
+
+The script loads `.env` and then `.env.local` (same idea as Next.js), so variables like `KONTENT_ENVIRONMENT_ID` do not need to be exported manually in the shell.
+
+Models are written to `src/lib/kontent/models` (see `system/main.system.generated.ts` for `CoreClientTypes` and `CoreDeliveryClient`). The storefront imports these types directly in `deliveryClient.ts` and `queries.ts`.
+
+If a future `kontent:generate` overwrites `models/index.ts` with `export * from "...generated.ts"` paths and the build errors on `.ts` extensions, remove the `.ts` suffix from those export paths (or enable `allowImportingTsExtensions` in `tsconfig.json`).
+
+### 4. Run the development server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000` in your browser:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Home page shows featured products and category filters.
+- `/products` lists all products with optional `?category=<codename>` filtering.
+- `/products/[slug]` shows a product detail page with **Add to cart** (header shows cart count).
+- `/cart` shows a simple client-side cart and demo checkout form.
+- `/{slug}` resolves CMS pages of type `page` when `elements.slug` matches (e.g. `/about`). Product URLs stay under `/products/...`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 5. Preview mode
 
-## Learn More
+Preview mode is controlled with a cookie and wired into the Delivery client:
 
-To learn more about Next.js, take a look at the following resources:
+- Enable preview (sets `__kontent_preview` cookie) and redirect:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+  ```text
+  /api/preview?redirect=/products
+  ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Disable preview:
 
-## Deploy on Vercel
+  ```text
+  /api/exit-preview?redirect=/products
+  ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+When preview is active, the Delivery client uses the preview API key and `usePreviewMode`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 6. Management SDK utilities
+
+There is a small example script using the Management SDK:
+
+- `npm run kontent:list-items` – lists the first 20 content items from your Kontent.ai environment.
+
+You can add more scripts in `scripts/` that reuse the same environment variables.
