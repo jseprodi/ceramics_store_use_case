@@ -1,0 +1,12 @@
+# https://ntl.fyi/configure-secrets-scanning
+#
+# - Model generator comments include your Kontent environment UUID (same as KONTENT_ENVIRONMENT_ID).
+# - Next/server bundles can embed env values in .map files under .netlify/.
+
+[build]
+  command = "npm run build"
+
+[build.environment]
+  SECRETS_SCAN_OMIT_PATHS = "src/lib/kontent/models/**,.netlify/**"
+  # Locale string (e.g. en-US) is not a secret but can appear in server source maps.
+  SECRETS_SCAN_OMIT_KEYS = "KONTENT_DEFAULT_LANGUAGE"
